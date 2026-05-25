@@ -1,19 +1,26 @@
-import mongoose, { Schema, Document } from 'mongoose';
+import mongoose, { Document, Schema } from 'mongoose';
 
 export interface IAdminLog extends Document {
+  adminId: mongoose.Types.ObjectId;
   action: string;
-  details: string;
-  user: mongoose.Types.ObjectId;
+  target: string;
+  targetId?: string;
+  details?: Record<string, any>;
   createdAt: Date;
 }
 
-const AdminLogSchema: Schema<IAdminLog> = new Schema(
+const adminLogSchema = new Schema<IAdminLog>(
   {
+    adminId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     action: { type: String, required: true },
-    details: { type: String, trim: true },
-    user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    target: { type: String, required: true },
+    targetId: { type: String },
+    details: { type: Schema.Types.Mixed },
   },
-  { timestamps: { createdAt: true, updatedAt: false } }
+  { timestamps: true }
 );
 
-export default mongoose.model<IAdminLog>('AdminLog', AdminLogSchema);
+adminLogSchema.index({ adminId: 1, createdAt: -1 });
+adminLogSchema.index({ action: 1, createdAt: -1 });
+
+export default mongoose.model<IAdminLog>('AdminLog', adminLogSchema);

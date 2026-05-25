@@ -1,34 +1,45 @@
-import { Component, ReactNode } from 'react';
+import { Component, ErrorInfo, ReactNode } from 'react';
 
-interface ErrorBoundaryState {
-  hasError: boolean;
+interface Props {
+  children: ReactNode;
 }
 
-class ErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryState> {
-  constructor(props: { children: ReactNode }) {
-    super(props);
-    this.state = { hasError: false };
+interface State {
+  hasError: boolean;
+  error?: Error;
+}
+
+export class ErrorBoundary extends Component<Props, State> {
+  public state: State = {
+    hasError: false,
+  };
+
+  public static getDerivedStateFromError(error: Error): State {
+    return { hasError: true, error };
   }
 
-  static getDerivedStateFromError() {
-    return { hasError: true };
+  public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    console.error('Uncaught error:', error, errorInfo);
   }
 
-  componentDidCatch(error: Error, info: unknown) {
-    console.error('Uncaught error:', error, info);
-  }
-
-  render() {
+  public render() {
     if (this.state.hasError) {
       return (
-        <div className="mx-auto max-w-3xl rounded-[2rem] border border-red-500/20 bg-slate-950/95 p-10 text-center text-white">
-          <h1 className="text-3xl font-semibold">Something went wrong.</h1>
-          <p className="mt-3 text-slate-400">Please refresh the page or contact support if the problem persists.</p>
+        <div className="flex items-center justify-center min-h-screen">
+          <div className="text-center">
+            <h1 className="text-4xl font-bold mb-4 text-red-600">Oops!</h1>
+            <p className="text-gray-600 mb-4">Something went wrong</p>
+            <button
+              onClick={() => this.setState({ hasError: false })}
+              className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+            >
+              Try Again
+            </button>
+          </div>
         </div>
       );
     }
+
     return this.props.children;
   }
 }
-
-export default ErrorBoundary;

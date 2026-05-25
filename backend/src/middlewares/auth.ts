@@ -1,38 +1,34 @@
-import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-import User from '../models/User';
+import { Request, Response, NextFunction } from 'express';
 
-interface JwtPayload {
-  userId: string;
+export interface AuthRequest extends Request {
+  user?: {
+    id: string;
+    email: string;
+    role: string;
+  };
 }
 
-export const protect = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    res.status(401).json({ success: false, message: 'Not authorized' });
+export const authMiddleware = (req: AuthRequest, res: Response, next: NextFunction): void => {
+  const token = req.headers.authorization?.split(' ')[1];
+
+  if (!token) {
+    res.status(401).json({ message: 'Authorization token required' });
     return;
   }
 
-  const token = authHeader.split(' ')[1];
-  const secret = process.env.JWT_SECRET || 'supersecurejwtsecret';
-
   try {
-    const decoded = jwt.verify(token, secret) as JwtPayload;
-    const user = await User.findById(decoded.userId).select('-password');
-    if (!user) {
-      res.status(401).json({ success: false, message: 'Not authorized' });
-      return;
-    }
-    req.user = user;
+    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'secret') as any;
+    req.user = decoded;
     next();
-  } catch (error) {
-    res.status(401).json({ success: false, message: 'Invalid token' });
+  } catch {
+    res.status(401).json({ message: 'Invalid or expired token' });
   }
 };
 
-export const authorize = (...roles: string[]) => (req: Request, res: Response, next: NextFunction): void => {
-  if (!req.user || !roles.includes(req.user.role)) {
-    res.status(403).json({ success: false, message: 'Forbidden' });
+export const adminMiddleware = (req: AuthRequest, res: Response, next: NextFunction): void => {
+  if (!req.user || req.user.role !== 'admin') {
+    res.status(403).json({ message: 'Admin access required' });
     return;
   }
   next();

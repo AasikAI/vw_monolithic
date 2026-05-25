@@ -1,30 +1,77 @@
-import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import User, { IUser } from '../models/User';
+import User, { IUser } from '../models/User.js';
+import { HttpError } from '../middlewares/errorHandler.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'supersecurejwtsecret';
-const JWT_EXPIRE = process.env.JWT_EXPIRE || '7d';
+export interface LoginResponse {
+  token: string;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+  };
+}
 
-export const registerUser = async (name: string, email: string, password: string): Promise<{ user: IUser; token: string }> => {
-  const existing = await User.findOne({ email });
-  if (existing) {
-    throw new Error('Email already registered');
-  }
-  const hashed = await bcrypt.hash(password, 12);
-  const user = await User.create({ name, email, password: hashed });
-  const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: JWT_EXPIRE });
-  return { user, token };
-};
+export const authService = {
+  async register(name: string, email: string, password: string): Promise<LoginResponse> {
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      throw new HttpError('Email already registered', 400);
+    }
 
-export const loginUser = async (email: string, password: string): Promise<{ user: IUser; token: string }> => {
-  const user = await User.findOne({ email });
-  if (!user) {
-    throw new Error('Invalid credentials');
-  }
-  const isMatch = await bcrypt.compare(password, user.password);
-  if (!isMatch) {
-    throw new Error('Invalid credentials');
-  }
-  const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: JWT_EXPIRE });
-  return { user, token };
+    const user = new User({ name, email, password, role: 'user' });
+    await user.save();
+
+    const token = jwt.sign(
+      { id: user._id, email: user.email, role: user.role },
+      process.env.JWT_SECRET || 'secret',
+      { expiresIn: process.env.JWT_EXPIRE || '7d' }
+    );
+
+    return {
+      token,
+      user: {
+        id: user._id.toString(),
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      },
+    };
+  },
+
+  async login(email: string, password: string): Promise<LoginResponse> {
+    const user = await User.findOne({ email });
+    if (!user) {
+      throw new HttpError('Invalid email or password', 401);
+    }
+
+    const isPasswordValid = await user.comparePassword(password);
+    if (!isPasswordValid) {
+      throw new HttpError('Invalid email or password', 401);
+    }
+
+    const token = jwt.sign(
+      { id: user._id, email: user.email, role: user.role },
+      process.env.JWT_SECRET || 'secret',
+      { expiresIn: process.env.JWT_EXPIRE || '7d' }
+    );
+
+    return {
+      token,
+      user: {
+        id: user._id.toString(),
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      },
+    };
+  },
+
+  async getUserById(userId: string): Promise<IUser> {
+    const user = await User.findById(userId).select('-password');
+    if (!user) {
+      throw new HttpError('User not found', 404);
+    }
+    return user;
+  },
 };

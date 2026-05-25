@@ -1,14 +1,18 @@
 import mongoose from 'mongoose';
-import dotenv from 'dotenv';
 
-dotenv.config();
+const connectDB = async (): Promise<void> => {
+  try {
+    const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/vw_automotive';
 
-const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/vwshowcase';
+    await mongoose.connect(mongoUri, {
+      serverSelectionTimeoutMS: 5000,
+    });
 
-export const connectDB = async (): Promise<void> => {
-  await mongoose.connect(MONGO_URI, {
-    autoIndex: true,
-    serverSelectionTimeoutMS: 5000,
-  });
-  console.log('MongoDB connected');
+    console.log('✓ MongoDB connected successfully');
+  } catch (error) {
+    console.error('✗ MongoDB connection failed:', error);
+    process.exit(1);
+  }
 };
+
+export default connectDB;

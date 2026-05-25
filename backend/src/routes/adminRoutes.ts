@@ -1,12 +1,17 @@
 import { Router } from 'express';
-import { deleteUserController, getAnalyticsController, listUsersController } from '../controllers/adminController';
-import { protect, authorize } from '../middlewares/auth';
+import { adminController } from '../controllers/adminController.js';
+import { authMiddleware, adminMiddleware } from '../middlewares/auth.js';
 
 const router = Router();
-router.use(protect, authorize('admin'));
 
-router.get('/analytics', getAnalyticsController);
-router.get('/users', listUsersController);
-router.delete('/users/:id', deleteUserController);
+router.get('/dashboard', authMiddleware, adminMiddleware, adminController.getDashboard);
+
+router.get('/activity-logs', authMiddleware, adminMiddleware, adminController.getActivityLogs);
+
+router.get('/users', authMiddleware, adminMiddleware, adminController.getAllUsers);
+
+router.delete('/users/:id', authMiddleware, adminMiddleware, adminController.deleteUser);
+
+router.get('/vehicles/stats', authMiddleware, adminMiddleware, adminController.getVehicleStats);
 
 export default router;

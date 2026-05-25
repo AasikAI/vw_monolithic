@@ -1,11 +1,32 @@
-import { NextFunction, Request, Response } from 'express';
+import { Request, Response, NextFunction } from 'express';
 
-export const errorHandler = (err: Error | any, req: Request, res: Response, next: NextFunction): void => {
-  console.error(err);
-  const statusCode = err.statusCode || 500;
-  res.status(statusCode).json({
+export interface ApiError extends Error {
+  status?: number;
+}
+
+export const errorHandler = (
+  err: ApiError,
+  req: Request,
+  res: Response,
+  next: NextFunction
+): void => {
+  const status = err.status || 500;
+  const message = err.message || 'Internal Server Error';
+
+  console.error(`[Error ${status}]:`, message);
+
+  res.status(status).json({
     success: false,
-    message: err.message || 'Server Error',
-    errors: err.errors || undefined,
+    message,
+    ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
   });
 };
+
+export class HttpError extends Error implements ApiError {
+  status: number;
+
+  constructor(message: string, status: number = 500) {
+    super(message);
+    this.status = status;
+  }
+}

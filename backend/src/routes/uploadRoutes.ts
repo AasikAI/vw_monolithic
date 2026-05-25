@@ -1,9 +1,17 @@
 import { Router } from 'express';
-import { uploadImage } from '../controllers/uploadController';
-import { authorize, protect } from '../middlewares/auth';
-import { upload } from '../middlewares/upload';
+import { uploadController } from '../controllers/uploadController.js';
+import { authMiddleware } from '../middlewares/auth.js';
+import { upload } from '../middlewares/upload.js';
 
 const router = Router();
-router.post('/', protect, authorize('admin'), upload.single('image'), uploadImage);
+
+router.post('/image', authMiddleware, upload.single('image'), uploadController.uploadImage);
+
+router.post(
+  '/images',
+  authMiddleware,
+  upload.array('images', 10),
+  uploadController.uploadMultiple
+);
 
 export default router;

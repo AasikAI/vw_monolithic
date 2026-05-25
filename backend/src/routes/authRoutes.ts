@@ -1,29 +1,32 @@
 import { Router } from 'express';
 import { body } from 'express-validator';
-import { login, profile, register } from '../controllers/authController';
-import { protect } from '../middlewares/auth';
-import { validateRequest } from '../middlewares/validateRequest';
+import { authController } from '../controllers/authController.js';
+import { validateRequest } from '../middlewares/validateRequest.js';
+import { authMiddleware } from '../middlewares/auth.js';
 
 const router = Router();
 
 router.post(
   '/register',
   [
-    body('name').isString().trim().notEmpty().withMessage('Name is required'),
-    body('email').isEmail().withMessage('Email is invalid'),
+    body('name').notEmpty().withMessage('Name is required'),
+    body('email').isEmail().withMessage('Valid email is required'),
     body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters'),
   ],
   validateRequest,
-  register
+  authController.register
 );
 
 router.post(
   '/login',
-  [body('email').isEmail().withMessage('Email is invalid'), body('password').exists().withMessage('Password required')],
+  [
+    body('email').isEmail().withMessage('Valid email is required'),
+    body('password').notEmpty().withMessage('Password is required'),
+  ],
   validateRequest,
-  login
+  authController.login
 );
 
-router.get('/me', protect, profile);
+router.get('/profile', authMiddleware, authController.getProfile);
 
 export default router;

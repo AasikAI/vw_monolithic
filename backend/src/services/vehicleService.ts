@@ -1,64 +1,116 @@
-import Vehicle, { IVehicle } from '../models/Vehicle';
-import mongoose from 'mongoose';
+import Vehicle, { IVehicle } from '../models/Vehicle.js';
+import { HttpError } from '../middlewares/errorHandler.js';
 
-interface VehicleQuery {
-  keyword?: string;
-  category?: string;
+export interface VehicleFilter {
   type?: string;
-  sortBy?: string;
+  fuelType?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  search?: string;
   page?: number;
   limit?: number;
+  sortBy?: string;
 }
 
-export const listVehicles = async (query: VehicleQuery) => {
-  const page = query.page && query.page > 0 ? query.page : 1;
-  const limit = query.limit && query.limit > 0 ? query.limit : 12;
-  const filter: any = { available: true };
+export const vehicleService = {
+  async getAllVehicles(filters: VehicleFilter) {
+    const page = filters.page || 1;
+    const limit = filters.limit || 12;
+    const skip = (page - 1) * limit;
 
-  if (query.keyword) {
-    filter.$text = { $search: query.keyword };
-  }
-  if (query.type) {
-    filter.type = query.type;
-  }
-  if (query.category) {
-    filter.category = query.category;
-  }
+    const query: any = {};
 
-  const sortOptions: any = {};
-  if (query.sortBy === 'price-low') sortOptions.price = 1;
-  if (query.sortBy === 'price-high') sortOptions.price = -1;
-  if (query.sortBy === 'newest') sortOptions.createdAt = -1;
+    if (filters.type) {
+      query.type = filters.type;
+    }
 
-  const skip = (page - 1) * limit;
-  const total = await Vehicle.countDocuments(filter);
-  const vehicles = await Vehicle.find(filter).sort(sortOptions).skip(skip).limit(limit);
-  return { vehicles, total, page, pages: Math.ceil(total / limit) };
-};
+    if (filters.fuelType) {
+      query.fuel = filters.fuelType;
+    }
 
-export const getVehicleById = async (id: string) => {
-  if (!mongoose.Types.ObjectId.isValid(id)) {
-    throw new Error('Invalid vehicle id');
-  }
-  const vehicle = await Vehicle.findById(id);
-  if (!vehicle) {
-    throw new Error('Vehicle not found');
-  }
-  return vehicle;
-};
+    if (filters.minPrice || filters.maxPrice) {
+      query.price = {};
+      if (filters.minPrice) query.price.$gte = filters.minPrice;
+      if (filters.maxPrice) query.price.$lte = filters.maxPrice;
+    }
 
-export const createVehicle = async (data: Partial<IVehicle>) => {
-  return await Vehicle.create(data);
-};
+    if (filters.search) {
+      query.$text = { $search: filters.search };
+    }
 
-export const updateVehicle = async (id: string, data: Partial<IVehicle>) => {
-  const vehicle = await Vehicle.findByIdAndUpdate(id, data, { new: true, runValidators: true });
-  if (!vehicle) {
-    throw new Error('Vehicle not found');
-  }
-  return vehicle;
-};
+    const sortOption: any = {};
+    switch (filters.sortBy) {
+      case 'price_low':
+        sortOption.price = 1;
+        break;
+      case 'price_high':
+        sortOption.price = -1;
+        break;
+      case 'newest':
+        sortOption.createdAt = -1;
+        break;
+      default:
+        sortOption.rating = -1;
+    }
 
-export const deleteVehicle = async (id: string) => {
-  await Vehicle.findByIdAndDelete(id);
+    const [vehicles, total] = await Promise.all([
+      Vehicle.find(query).sort(sortOption).skip(skip).limit(limit),
+      Vehicle.countDocuments(query),
+    ]);
+
+    return {
+      vehicles,
+      pagination: {
+        current: page,
+        total: Math.ceil(total / limit),
+        total: total,
+      },
+    };
+  },
+
+  async getVehicleById(id: string): Promise<IVehicle> {
+    const vehicle = await Vehicle.findById(id);
+    if (!vehicle) {
+      throw new HttpError('Vehicle not found', 404);
+    }
+    return vehicle;
+  },
+
+  async createVehicle(data: Partial<IVehicle>): Promise<IVehicle> {
+    const vehicle = new Vehicle(data);
+    await vehicle.save();
+    return vehicle;
+  },
+
+  async updateVehicle(id: string, data: Partial<IVehicle>): Promise<IVehicle> {
+    const vehicle = await Vehicle.findByIdAndUpdate(id, data, { new: true });
+    if (!vehicle) {
+      throw new HttpError('Vehicle not found', 404);
+    }
+    return vehicle;
+  },
+
+  async deleteVehicle(id: string): Promise<void> {
+    const vehicle = await Vehicle.findByIdAndDelete(id);
+    if (!vehicle) {
+      throw new HttpError('Vehicle not found', 404);
+    }
+  },
+
+  async searchVehicles(query: string) {
+    return Vehicle.find(
+      { $text: { $search: query } },
+      { score: { $meta: 'textScore' } }
+    ).sort({ score: { $meta: 'textScore' } });
+  },
+
+  async getRelatedVehicles(vehicleId: string, limit: number = 4) {
+    const vehicle = await this.getVehicleById(vehicleId);
+    return Vehicle.find(
+      {
+        _id: { $ne: vehicleId },
+        type: vehicle.type,
+      }
+    ).limit(limit);
+  },
 };

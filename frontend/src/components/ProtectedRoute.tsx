@@ -1,19 +1,26 @@
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
+import { LoadingSpinner } from './LoadingSpinner';
 
 interface ProtectedRouteProps {
-  adminOnly?: boolean;
+  children: React.ReactNode;
+  requiredRole?: string;
 }
 
-const ProtectedRoute = ({ adminOnly }: ProtectedRouteProps) => {
-  const user = useAuthStore((state) => state.user);
-  if (!user) {
-    return <Navigate to="/auth" replace />;
+export const ProtectedRoute = ({ children, requiredRole }: ProtectedRouteProps) => {
+  const { isAuthenticated, user, isLoading } = useAuthStore();
+
+  if (isLoading) {
+    return <LoadingSpinner />;
   }
-  if (adminOnly && user.role !== 'admin') {
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (requiredRole && user?.role !== requiredRole) {
     return <Navigate to="/" replace />;
   }
-  return <Outlet />;
-};
 
-export default ProtectedRoute;
+  return <>{children}</>;
+};

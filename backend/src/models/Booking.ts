@@ -1,24 +1,44 @@
-import mongoose, { Schema, Document } from 'mongoose';
+import mongoose, { Document, Schema } from 'mongoose';
 
 export interface IBooking extends Document {
-  user: mongoose.Types.ObjectId;
-  vehicle: mongoose.Types.ObjectId;
-  appointmentDate: Date;
-  status: 'pending' | 'confirmed' | 'completed' | 'cancelled';
+  userId: mongoose.Types.ObjectId;
+  vehicleId: mongoose.Types.ObjectId;
+  bookingDate: Date;
+  preferredTime: string;
   notes?: string;
+  status: 'pending' | 'confirmed' | 'completed' | 'cancelled';
+  userDetails: {
+    name: string;
+    email: string;
+    phone: string;
+  };
   createdAt: Date;
   updatedAt: Date;
 }
 
-const BookingSchema: Schema<IBooking> = new Schema(
+const bookingSchema = new Schema<IBooking>(
   {
-    user: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    vehicle: { type: Schema.Types.ObjectId, ref: 'Vehicle', required: true, index: true },
-    appointmentDate: { type: Date, required: true },
-    status: { type: String, enum: ['pending', 'confirmed', 'completed', 'cancelled'], default: 'pending' },
-    notes: { type: String, trim: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    vehicleId: { type: Schema.Types.ObjectId, ref: 'Vehicle', required: true },
+    bookingDate: { type: Date, required: true },
+    preferredTime: { type: String, required: true },
+    notes: { type: String },
+    status: {
+      type: String,
+      enum: ['pending', 'confirmed', 'completed', 'cancelled'],
+      default: 'pending',
+    },
+    userDetails: {
+      name: { type: String, required: true },
+      email: { type: String, required: true },
+      phone: { type: String, required: true },
+    },
   },
   { timestamps: true }
 );
 
-export default mongoose.model<IBooking>('Booking', BookingSchema);
+bookingSchema.index({ userId: 1, status: 1 });
+bookingSchema.index({ vehicleId: 1 });
+bookingSchema.index({ bookingDate: 1 });
+
+export default mongoose.model<IBooking>('Booking', bookingSchema);

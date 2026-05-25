@@ -1,7 +1,9 @@
-const LoadingSpinner = () => (
-  <div className="flex justify-center py-20">
-    <div className="h-12 w-12 animate-spin rounded-full border-4 border-white/10 border-t-accent"></div>
-  </div>
-);
-
-export default LoadingSpinner;
+export const LoadingSpinner = () => {
+  return (
+    <div className="flex items-center justify-center min-h-screen">
+      <div className="animate-spin">
+        <div className="w-16 h-16 border-4 border-blue-200 rounded-full border-t-blue-600"></div>
+      </div>
+    </div>
+  );
+};

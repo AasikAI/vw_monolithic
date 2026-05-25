@@ -1,21 +1,50 @@
 import { Router } from 'express';
 import { body } from 'express-validator';
-import { createBookingController, getBookingsController, getUserBookingsController, updateBookingController } from '../controllers/bookingController';
-import { protect, authorize } from '../middlewares/auth';
-import { validateRequest } from '../middlewares/validateRequest';
+import { bookingController } from '../controllers/bookingController.js';
+import { authMiddleware, adminMiddleware } from '../middlewares/auth.js';
+import { validateRequest } from '../middlewares/validateRequest.js';
 
 const router = Router();
 
-router.use(protect);
-
 router.post(
   '/',
-  [body('vehicleId').isString().notEmpty(), body('appointmentDate').isISO8601().toDate()],
+  authMiddleware,
+  [
+    body('vehicleId').notEmpty().withMessage('Vehicle ID is required'),
+    body('bookingDate').isISO8601().withMessage('Valid booking date is required'),
+    body('preferredTime').notEmpty().withMessage('Preferred time is required'),
+    body('userDetails.name').notEmpty().withMessage('Name is required'),
+    body('userDetails.email').isEmail().withMessage('Valid email is required'),
+    body('userDetails.phone').isMobilePhone('any').withMessage('Valid phone is required'),
+  ],
   validateRequest,
-  createBookingController
+  bookingController.createBooking
 );
-router.get('/me', getUserBookingsController);
-router.get('/', authorize('admin'), getBookingsController);
-router.put('/:id', authorize('admin'), updateBookingController);
+
+router.get('/my-bookings', authMiddleware, bookingController.getMyBookings);
+router.get('/:id', authMiddleware, bookingController.getBookingById);
+
+router.put(
+  '/:id/status',
+  authMiddleware,
+  adminMiddleware,
+  body('status').isIn(['pending', 'confirmed', 'completed', 'cancelled']).withMessage('Invalid status'),
+  validateRequest,
+  bookingController.updateBookingStatus
+);
+
+router.get(
+  '/',
+  authMiddleware,
+  adminMiddleware,
+  bookingController.getAllBookings
+);
+
+router.get(
+  '/stats/overview',
+  authMiddleware,
+  adminMiddleware,
+  bookingController.getBookingStats
+);
 
 export default router;

@@ -1,18 +1,21 @@
-import mongoose, { Schema, Document } from 'mongoose';
+import mongoose, { Document, Schema } from 'mongoose';
 
 export interface IWishlist extends Document {
-  user: mongoose.Types.ObjectId;
-  vehicles: mongoose.Types.ObjectId[];
+  userId: mongoose.Types.ObjectId;
+  vehicleId: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
 }
 
-const WishlistSchema: Schema<IWishlist> = new Schema(
+const wishlistSchema = new Schema<IWishlist>(
   {
-    user: { type: Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
-    vehicles: [{ type: Schema.Types.ObjectId, ref: 'Vehicle' }],
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    vehicleId: { type: Schema.Types.ObjectId, ref: 'Vehicle', required: true },
   },
   { timestamps: true }
 );
 
-export default mongoose.model<IWishlist>('Wishlist', WishlistSchema);
+wishlistSchema.index({ userId: 1 });
+wishlistSchema.index({ userId: 1, vehicleId: 1 }, { unique: true });
+
+export default mongoose.model<IWishlist>('Wishlist', wishlistSchema);
